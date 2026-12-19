@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ref="${1:-Env/extra}"
+vault="${1:-Env}"
 out="${EXTRA_FILE:-$HOME/.extra}"
 [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] || export OP_ACCOUNT="${OP_ACCOUNT:-my.1password.eu}"
 
@@ -9,8 +9,9 @@ umask 077
 tmp="$(mktemp "$out.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
-op item get "${ref#*/}" --vault "${ref%%/*}" --format json \
-  | jq -re '.fields[]
-      | select(.id != "notesPlain" and .value != null and (.label | test("^[A-Za-z_][A-Za-z0-9_]*$")))
-      | "export \(.label)=\(.value | @sh)"' >"$tmp"
+op item list --vault "$vault" --format json \
+  | op item get - --format json \
+  | jq -rse '[.[].fields[]? | select((.label // "" | test("^[A-Z_][A-Z0-9_]*$")) and .value != null)]
+    | sort_by(.label)[]
+    | "export \(.label)=\(.value | @sh)"' >"$tmp"
 mv "$tmp" "$out"
