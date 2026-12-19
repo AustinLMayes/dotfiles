@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+
+ssh-remove() {
+        ssh-keygen -R $1
+        ssh-keygen -R $(dig a +short $1)
+        ssh-keygen -R $(dig aaaa +short $1)
+}

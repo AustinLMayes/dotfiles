@@ -30,12 +30,180 @@ alias egrep='egrep --color=auto'
 # Remove all branches not on remote
 gp() { git fetch -p ; git branch -r | awk '{print $1}' | egrep -v -f /dev/fd/0 <(git branch -vv | grep origin) | awk '{print $1}' | xargs git branch -D ; }
 
-alias gutils='GUTILS_DO_DELAY=true rake -f ~/Projects/Ruby/GitUtils/Rakefile'
-alias fgutils='GUTILS_DO_DELAY=false rake -f ~/Projects/Ruby/GitUtils/Rakefile'
-alias sgutils='GUTILS_DO_DELAY=true GUTILS_EXTRA_SLOW=true rake -f ~/Projects/Ruby/GitUtils/Rakefile'
+# Fold staged changes into <introducing-sha> deeper in the current branch and replay
+# everything above. Replaces the manual `git checkout <sha>` + `git commit --amend` +
+# `git rebase --onto` sequence, which silently drops descendants if the operator
+# (or an AI assistant) wraps up with `git checkout -B <branch>` instead of `git rebase
+# --onto`. Past incident: 11 unpushed commits on austin/s/string-migrations vanished
+# this way, only surviving because their materialized stacks/austin/* sub-branches
+# still pointed at the orphaned SHAs.
+#
+# Usage:
+#   <edit the fix>
+#   git add <files>          # stage exactly what should fold in
+#   gamend <introducing-sha>
+#
+# On rebase conflicts: resolve, then `git rebase --continue`. Backup ref is printed
+# so you can `git reset --hard <backup-ref>` if anything goes sideways.
+_gamend_restore() {
+	git checkout --quiet "$1"
+	if git apply --index "$2"; then
+		echo "[gamend] staged diff restored on $1 (copy kept at $2)" >&2
+	else
+		echo "[gamend] could not restore the staged diff on $1 — it is saved at $2, re-stage with 'git apply --index $2'" >&2
+	fi
+}
 
-alias gdgutils='GUTILS_DO_DELAY=true rake -f ~/Projects/Ruby/GitUtils/Rakefile-GF.rb'
-alias fgdgutils='GUTILS_DO_DELAY=false rake -f ~/Projects/Ruby/GitUtils/Rakefile-GF.rb'
-alias sgdgutils='GUTILS_DO_DELAY=true GUTILS_EXTRA_SLOW=true rake -f ~/Projects/Ruby/GitUtils/Rakefile-GF.rb'
+gamend() {
+	if [ -z "$1" ]; then
+		echo "Usage: gamend <introducing-sha>" >&2
+		echo "  Folds STAGED changes into <introducing-sha> and replays subsequent commits." >&2
+		echo "  Stage the fix with 'git add <files>' before invoking." >&2
+		return 2
+	fi
+
+	local target_input="$1"
+	local target_sha
+	target_sha=$(git rev-parse --verify "$target_input^{commit}" 2>/dev/null) || {
+		echo "[gamend] $target_input is not a commit" >&2
+		return 2
+	}
+
+	local branch
+	branch=$(git symbolic-ref --short HEAD 2>/dev/null) || {
+		echo "[gamend] HEAD is detached — gamend needs a branch to replay onto" >&2
+		return 2
+	}
+
+	if ! git merge-base --is-ancestor "$target_sha" HEAD; then
+		echo "[gamend] $target_input is not an ancestor of $branch — nothing to replay" >&2
+		return 2
+	fi
+
+	if git diff --cached --quiet; then
+		echo "[gamend] no staged changes — 'git add <files>' the fix first" >&2
+		return 2
+	fi
+
+	if ! git diff --quiet; then
+		echo "[gamend] unstaged changes present — stash, commit, or stage them first" >&2
+		echo "[gamend] gamend only folds STAGED content so the intent is explicit" >&2
+		return 2
+	fi
+
+	local original_branch_sha
+	original_branch_sha=$(git rev-parse HEAD)
+
+	local backup_ref="refs/gamend/backup/$(date -u +%Y%m%dT%H%M%SZ)"
+	git update-ref "$backup_ref" "$original_branch_sha"
+
+	local patch_path
+	patch_path=$(mktemp -t gamend-staged.XXXXXX.patch) || {
+		echo "[gamend] could not create temp patch file" >&2
+		git update-ref -d "$backup_ref"
+		return 1
+	}
+	git diff --cached --binary > "$patch_path"
+
+	git reset --hard HEAD --quiet
+
+	if ! git checkout --detach "$target_sha" --quiet; then
+		echo "[gamend] failed to detach to $target_sha — branch unchanged (backup: $backup_ref)" >&2
+		_gamend_restore "$branch" "$patch_path"
+		return 1
+	fi
+
+	if ! git apply --index "$patch_path"; then
+		echo "[gamend] staged diff did not apply onto $target_sha — branch unchanged (backup: $backup_ref)" >&2
+		_gamend_restore "$branch" "$patch_path"
+		local file newest
+		git apply --numstat "$patch_path" | cut -f3 | while IFS= read -r file; do
+			newest=$(git log -1 --format='%h %s' "$target_sha..HEAD" -- "$file")
+			[ -n "$newest" ] && echo "[gamend]   $file was last touched by $newest — retry with 'gamend ${newest%% *}'" >&2
+		done
+		return 1
+	fi
+
+	if ! git commit --amend --no-edit --quiet; then
+		echo "[gamend] commit --amend failed — branch unchanged (backup: $backup_ref)" >&2
+		git reset --hard --quiet
+		_gamend_restore "$branch" "$patch_path"
+		return 1
+	fi
+
+	local amended_sha
+	amended_sha=$(git rev-parse HEAD)
+
+	if ! git rebase --onto "$amended_sha" "$target_sha" "$branch"; then
+		echo "[gamend] rebase has conflicts — resolve and 'git rebase --continue'" >&2
+		echo "[gamend] backup: $backup_ref (rewind via 'git reset --hard $backup_ref' if needed)" >&2
+		rm -f "$patch_path"
+		return 1
+	fi
+
+	echo "[gamend] folded into $target_sha → $amended_sha; replayed descendants on $branch"
+	echo "[gamend] backup: $backup_ref (delete via 'git update-ref -d $backup_ref' when satisfied)"
+	rm -f "$patch_path"
+}
+
+_gutils() {
+  env GUTILS_DO_DELAY=true GUTILS_EXTRA_SLOW=false \
+    rake -f ~/Projects/Ruby/GitUtils/Rakefile "$@"
+}
+alias gutils='noglob _gutils'
+
+_fgutils() {
+  env GUTILS_DO_DELAY=false GUTILS_EXTRA_SLOW=false \
+    rake -f ~/Projects/Ruby/GitUtils/Rakefile "$@"
+}
+alias fgutils='noglob _fgutils'
+
+_sgutils() {
+  env GUTILS_DO_DELAY=true GUTILS_EXTRA_SLOW=true \
+    rake -f ~/Projects/Ruby/GitUtils/Rakefile "$@"
+}
+alias sgutils='noglob _sgutils'
 
 alias gpc='rake -f ~/Projects/Ruby/GPC/Rakefile'
+
+repoclean() {
+	git stash
+	CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+	git checkout production
+	git pull
+	# Like `gp` (prune locals whose remote ref is gone) but never touches stacks/* —
+	# those live on origin only, and a worktree that checked one out is not ours to prune.
+	git fetch -p
+	git branch -r | awk '{print $1}' \
+		| egrep -v -f /dev/fd/0 <(git branch -vv | grep origin) \
+		| awk '{print $1}' \
+		| grep -v '^stacks/' \
+		| xargs git branch -D
+	# Like `git dm` (delete branches merged into HEAD) but skip stacks/*.
+	git branch --merged | grep -v '\*' | grep -v 'stacks/' | xargs -n 1 git branch -d
+	if [ "$CURRENT_BRANCH" != "production" ]; then
+		git checkout "$CURRENT_BRANCH"
+	fi
+	# `^austin/` covers BOTH plain non-stacked `austin/*` and the `austin/s|u/*` stack
+	# source branches; anchoring at start is what excludes the `stacks/austin/*` PR heads.
+	fgutils 'br:rebase_prod[^austin/]' br:sync_master linear:transition_prod || {
+		echo "[repoclean] source-branch rebase/sync failed — leaving repo as-is for manual resolution"
+		echo "[repoclean] run 'git status' to inspect; stash is still present (run 'git stash pop' after resolving)"
+		return 1
+	}
+	# Re-push stacks/austin/* from the (freshly-rebased) source austin/s|u/* branches.
+	# Same patch on the same parent is skipped, so this only moves what the rebase moved.
+	# Both tasks no-op cleanly in repos without austin/s|u/* branches.
+	fgutils 'stacking:diff[all]' 'ustacking:diff[all]' || {
+		echo "[repoclean] stacking diff failed — leaving repo as-is"
+		return 1
+	}
+	# The stacks were just pushed by *:diff, so the plain austin/* branches are the only
+	# ones left diverged from their remote — force them up here.
+	fgutils 'br:force_push_all[all]' || {
+		echo "[repoclean] force push of the non-stacked austin/* branches failed"
+		echo "[repoclean] stash is still present (run 'git stash pop' after resolving)"
+		return 1
+	}
+	git stash pop
+}

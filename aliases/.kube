@@ -4,5 +4,88 @@ alias pods="kubectl get pods"
 
 function k_seal() {
     mv $1 $1.bak
-    kubeseal --format=yaml --controller-name=sealed-secrets < $1.bak > $1
+    kubeseal --format=yaml < $1.bak > $1
+}
+
+function k_seal_merge() {
+    if [ "$#" -ne 3 ]; then
+        echo "Usage: add_secret_key <sealed-secret-file> <key> <value>"
+        return 1
+    fi
+
+    local sealed_secret_file="$1"
+    local key="$2"
+    local value="$3"
+
+    if [ ! -f "$sealed_secret_file" ]; then
+        echo "Error: File '$sealed_secret_file' not found."
+        return 1
+    fi
+
+    cp "$sealed_secret_file" "${sealed_secret_file}.bak"
+    echo "Backup created at ${sealed_secret_file}.bak"
+
+    kubectl create secret generic temp-secret \
+        --dry-run=client \
+        --from-literal="${key}=${value}" \
+        -o json | kubeseal --merge-into="$sealed_secret_file" -o yaml
+
+    echo "Added key '$key' to '$sealed_secret_file'"
+}
+
+function k_unseal() {
+    if [ "$#" -ne 1 ]; then
+        echo "Usage: k_unseal <sealed-secret-file>"
+        return 1
+    fi
+
+    local sealed_secret_file="$1"
+    local tmpdir ns secret_names secret_name
+
+    if [ ! -f "$sealed_secret_file" ]; then
+        echo "Error: File '$sealed_secret_file' not found."
+        return 1
+    fi
+
+    tmpdir="$(mktemp -d)" || return 1
+    cp "$sealed_secret_file" "${sealed_secret_file}.bak" || {
+        rm -rf "$tmpdir"
+        return 1
+    }
+
+    for ns in kube-system sealed-secrets; do
+        secret_names="$(kubectl -n "$ns" get secrets \
+            -l sealedsecrets.bitnami.com/sealed-secrets-key \
+            -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' 2>/dev/null)"
+
+        [ -z "$secret_names" ] && continue
+
+        for secret_name in $secret_names; do
+            kubectl -n "$ns" get secret "$secret_name" \
+                -o jsonpath='{.data.tls\.key}' \
+                | base64 -d > "$tmpdir/key.pem" 2>/dev/null || continue
+
+            if kubeseal --recovery-unseal \
+                --recovery-private-key "$tmpdir/key.pem" \
+                -o yaml \
+                < "${sealed_secret_file}.bak" > "$sealed_secret_file" 2>/dev/null; then
+
+                yq '
+                    .stringData = (.data | with_entries(.value |= @base64d)) |
+                    del(.data)
+                    ' "$sealed_secret_file" > "$tmpdir/plain.yaml" && mv "$tmpdir/plain.yaml" "$sealed_secret_file"
+
+                echo "Unsealed using key '$secret_name' in namespace '$ns'"
+                rm -rf "$tmpdir"
+                return 0
+            fi
+        done
+    done
+
+    mv "${sealed_secret_file}.bak" "$sealed_secret_file" 2>/dev/null
+    rm -rf "$tmpdir"
+
+    echo "Error: no cluster key could decrypt '$sealed_secret_file'"
+    echo "It may have been sealed in a different cluster, or with an older key that no longer exists."
+    return 1
 }
