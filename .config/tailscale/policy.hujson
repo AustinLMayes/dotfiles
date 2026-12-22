@@ -17,6 +17,6 @@
     {"src": "macbook", "accept": ["studio:4599", "studio:22"]},
     {"src": "studio", "accept": ["macbook:4599", "macbook:22"]},
     {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22"]},
-    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22"]}
+    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22"]}
   ]
 }
