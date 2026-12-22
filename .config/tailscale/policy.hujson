@@ -13,9 +13,9 @@
     {"action": "accept", "src": ["studio", "macbook"], "dst": ["studio:22", "macbook:22"]}
   ],
   "tests": [
-    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567"]},
-    {"src": "macbook", "accept": ["studio:4599", "studio:22"]},
-    {"src": "studio", "accept": ["macbook:4599", "macbook:22"]},
+    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567", "macbook:4567", "studio:5900", "macbook:5900"]},
+    {"src": "macbook", "accept": ["studio:4599", "studio:22"], "deny": ["studio:5900"]},
+    {"src": "studio", "accept": ["macbook:4599", "macbook:22"], "deny": ["macbook:5900"]},
     {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22"]},
     {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22"]}
   ]
