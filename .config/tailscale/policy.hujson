@@ -1,0 +1,22 @@
+{
+  "tagOwners": {
+    "tag:hq": ["autogroup:admin"],
+    "tag:worker": ["autogroup:admin"]
+  },
+  "hosts": {
+    "studio": "100.118.251.113",
+    "macbook": "100.118.127.115",
+    "iphone": "100.115.6.100"
+  },
+  "acls": [
+    {"action": "accept", "src": ["studio", "macbook", "iphone"], "dst": ["studio:4599", "macbook:4599"]},
+    {"action": "accept", "src": ["studio", "macbook"], "dst": ["studio:22", "macbook:22"]}
+  ],
+  "tests": [
+    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567"]},
+    {"src": "macbook", "accept": ["studio:4599", "studio:22"]},
+    {"src": "studio", "accept": ["macbook:4599", "macbook:22"]},
+    {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22"]},
+    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22"]}
+  ]
+}
