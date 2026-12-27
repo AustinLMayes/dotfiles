@@ -6,18 +6,22 @@
   "hosts": {
     "studio": "100.118.251.113",
     "macbook": "100.118.127.115",
-    "iphone": "100.115.6.100"
+    "iphone": "100.115.6.100",
+    "cg2": "100.85.95.121"
   },
   "acls": [
     {"action": "accept", "src": ["studio", "macbook", "iphone"], "dst": ["studio:4599", "macbook:4599"]},
     {"action": "accept", "src": ["studio", "macbook"], "dst": ["studio:22", "macbook:22"]},
-    {"action": "accept", "src": ["macbook"], "dst": ["studio:4610"]}
+    {"action": "accept", "src": ["macbook"], "dst": ["studio:4610"]},
+    {"action": "accept", "src": ["studio"], "dst": ["cg2:22", "cg2:5900"]},
+    {"action": "accept", "src": ["cg2"], "dst": ["studio:5900"]}
   ],
   "tests": [
-    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567", "macbook:4567", "studio:5900", "macbook:5900", "studio:4610"]},
-    {"src": "macbook", "accept": ["studio:4599", "studio:22", "studio:4610"], "deny": ["studio:5900"]},
-    {"src": "studio", "accept": ["macbook:4599", "macbook:22"], "deny": ["macbook:5900", "macbook:4610"]},
-    {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610"]},
-    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610"]}
+    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567", "macbook:4567", "studio:5900", "macbook:5900", "studio:4610", "cg2:22", "cg2:5900"]},
+    {"src": "macbook", "accept": ["studio:4599", "studio:22", "studio:4610"], "deny": ["studio:5900", "cg2:22", "cg2:5900"]},
+    {"src": "studio", "accept": ["macbook:4599", "macbook:22", "cg2:22", "cg2:5900"], "deny": ["macbook:5900", "macbook:4610", "cg2:4599"]},
+    {"src": "cg2", "accept": ["studio:5900"], "deny": ["studio:22", "studio:4599", "studio:4567", "studio:4610", "macbook:22", "macbook:4599", "macbook:5900"]},
+    {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610", "cg2:22", "cg2:5900"]},
+    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610", "cg2:22", "cg2:5900"]}
   ]
 }
