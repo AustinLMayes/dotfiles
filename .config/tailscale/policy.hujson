@@ -1,27 +1,26 @@
 {
   "tagOwners": {
+    "tag:studio": ["autogroup:admin"],
+    "tag:dmz": ["autogroup:admin"],
     "tag:hq": ["autogroup:admin"],
-    "tag:worker": ["autogroup:admin"],
-    "tag:dmz": ["autogroup:admin"]
+    "tag:worker": ["autogroup:admin"]
   },
-  "hosts": {
-    "studio": "100.118.251.113",
-    "macbook": "100.118.127.115",
-    "iphone": "100.115.6.100"
+  "postures": {
+    "posture:mac": ["node:os == 'macos'"]
   },
   "acls": [
-    {"action": "accept", "src": ["studio", "macbook", "iphone"], "dst": ["studio:4599", "macbook:4599"]},
-    {"action": "accept", "src": ["studio", "macbook"], "dst": ["studio:22", "macbook:22"]},
-    {"action": "accept", "src": ["macbook"], "dst": ["studio:4610"]},
-    {"action": "accept", "src": ["studio"], "dst": ["tag:dmz:22", "tag:dmz:5900"]},
-    {"action": "accept", "src": ["tag:dmz"], "dst": ["studio:5900"]}
+    {"action": "accept", "src": ["tag:studio", "autogroup:member"], "dst": ["tag:studio:4599", "autogroup:member:4599"]},
+    {"action": "accept", "src": ["tag:studio"], "dst": ["autogroup:member:22"]},
+    {"action": "accept", "src": ["autogroup:member"], "srcPosture": ["posture:mac"], "dst": ["tag:studio:22", "tag:studio:4610"]},
+    {"action": "accept", "src": ["tag:studio"], "dst": ["tag:dmz:22", "tag:dmz:5900"]},
+    {"action": "accept", "src": ["tag:dmz"], "dst": ["tag:studio:5900"]}
   ],
   "tests": [
-    {"src": "iphone", "accept": ["studio:4599", "macbook:4599"], "deny": ["studio:22", "macbook:22", "studio:4567", "macbook:4567", "studio:5900", "macbook:5900", "studio:4610", "tag:dmz:22", "tag:dmz:5900"]},
-    {"src": "macbook", "accept": ["studio:4599", "studio:22", "studio:4610"], "deny": ["studio:5900", "tag:dmz:22", "tag:dmz:5900"]},
-    {"src": "studio", "accept": ["macbook:4599", "macbook:22", "tag:dmz:22", "tag:dmz:5900"], "deny": ["macbook:5900", "macbook:4610", "tag:dmz:4599"]},
-    {"src": "tag:dmz", "accept": ["studio:5900"], "deny": ["studio:22", "studio:4599", "studio:4567", "studio:4610", "macbook:22", "macbook:4599", "macbook:5900", "iphone:22"]},
-    {"src": "tag:worker", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610", "tag:dmz:22", "tag:dmz:5900"]},
-    {"src": "tag:hq", "deny": ["studio:4599", "macbook:4599", "studio:22", "macbook:22", "studio:4610", "tag:dmz:22", "tag:dmz:5900"]}
+    {"src": "100.115.6.100", "accept": ["tag:studio:4599", "100.118.127.115:4599"], "deny": ["tag:studio:22", "100.118.127.115:22", "tag:studio:4567", "100.118.127.115:4567", "tag:studio:5900", "100.118.127.115:5900", "tag:studio:4610", "tag:dmz:22", "tag:dmz:5900"]},
+    {"src": "100.118.127.115", "accept": ["tag:studio:4599", "tag:studio:22", "tag:studio:4610"], "deny": ["tag:studio:5900", "tag:dmz:22", "tag:dmz:5900"]},
+    {"src": "tag:studio", "accept": ["100.118.127.115:4599", "100.118.127.115:22", "tag:dmz:22", "tag:dmz:5900"], "deny": ["100.118.127.115:5900", "100.118.127.115:4610", "tag:dmz:4599"]},
+    {"src": "tag:dmz", "accept": ["tag:studio:5900"], "deny": ["tag:studio:22", "tag:studio:4599", "tag:studio:4567", "tag:studio:4610", "100.118.127.115:22", "100.118.127.115:4599", "100.118.127.115:5900", "100.115.6.100:22"]},
+    {"src": "tag:worker", "deny": ["tag:studio:4599", "100.118.127.115:4599", "tag:studio:22", "100.118.127.115:22", "tag:studio:4610", "tag:dmz:22", "tag:dmz:5900"]},
+    {"src": "tag:hq", "deny": ["tag:studio:4599", "100.118.127.115:4599", "tag:studio:22", "100.118.127.115:22", "tag:studio:4610", "tag:dmz:22", "tag:dmz:5900"]}
   ]
 }
