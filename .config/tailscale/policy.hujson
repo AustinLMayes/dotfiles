@@ -9,8 +9,8 @@
     "posture:mac": ["node:os == 'macos'"]
   },
   "acls": [
-    {"action": "accept", "src": ["tag:studio", "autogroup:member"], "dst": ["tag:studio:4599", "autogroup:member:4599"]},
-    {"action": "accept", "src": ["tag:studio"], "dst": ["autogroup:member:22"]},
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:studio:4599", "autogroup:member:4599"]},
+    {"action": "accept", "src": ["tag:studio"], "dst": ["autogroup:member:4599", "autogroup:member:22"]},
     {"action": "accept", "src": ["autogroup:member"], "srcPosture": ["posture:mac"], "dst": ["tag:studio:22", "tag:studio:4610"]},
     {"action": "accept", "src": ["tag:studio"], "dst": ["tag:dmz:22", "tag:dmz:5900"]},
     {"action": "accept", "src": ["tag:dmz"], "dst": ["tag:studio:5900"]}
